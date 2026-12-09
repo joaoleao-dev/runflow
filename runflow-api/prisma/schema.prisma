@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model CicloTreinamento {
+  id              Int             @id @default(autoincrement())
+  nome            String
+  ano             Int
+  dataInicio      DateTime        @db.Date
+  dataProva       DateTime?       @db.Date
+  distanciaAlvoKm Float?
+  paceAlvoSegKm   Int?
+  ativo           Boolean         @default(true)
+  sessoes         SessaoCorrida[]
+}
+
+model TesteReferencia {
+  id             Int          @id @default(autoincrement())
+  dataTeste      DateTime     @db.Date
+  tipo           String       // "TESTE_3KM" | "TESTE_12MIN" | "PROVA_5KM"
+  distanciaKm    Float
+  tempoTotalSeg  Int
+  paceMedioSegKm Int          // Ex: 249 para 4:09/km
+  origem         String       @default("MANUAL")
+  zonas          ZonaTreino[]
+}
+
+model ZonaTreino {
+  id           Int             @id @default(autoincrement())
+  testeId      Int
+  teste        TesteReferencia @relation(fields: [testeId], references: [id], onDelete: Cascade)
+  zona         String          // "Z1" | "Z2" | "Z3" | "LL" | "Z4" | "Z5"
+  descricao    String
+  paceMinSegKm Int
+  paceMaxSegKm Int
+}
+
+model SessaoCorrida {
+  id                   Int               @id @default(autoincrement())
+  cicloId              Int?
+  ciclo                CicloTreinamento? @relation(fields: [cicloId], references: [id])
+  semanaLabel          String?
+  dataTreino           DateTime?         @db.Date
+  tipoTreino           String
+  distanciaRaw         String?
+  distanciaPlanejadaKm Float?
+  distanciaRealizadaKm Float?
+  paceAlvoMinSeg       Int?
+  paceAlvoMaxSeg       Int?
+  paceFeitoSeg         Int?
+  rpe                  Int?
+  local                String?
+  observacoes          String?
+  status               String            @default("PLANEJADO") // "PLANEJADO" | "CONCLUIDO" | "FALHOU"
+  stravaActivityId     BigInt?           @unique
+  blocos               BlocoSessao[]
+  tags                 TagOcorrencia[]
+}
+
+model BlocoSessao {
+  id            Int           @id @default(autoincrement())
+  sessaoId      Int
+  sessao        SessaoCorrida @relation(fields: [sessaoId], references: [id], onDelete: Cascade)
+  ordem         Int
+  fase          String        // "AQUECIMENTO" | "PRINCIPAL" | "DESAQUECIMENTO"
+  descricao     String
+  paceAlvoSegKm Int?
+}
+
+model TagOcorrencia {
+  id        Int           @id @default(autoincrement())
+  sessaoId  Int
+  sessao    SessaoCorrida @relation(fields: [sessaoId], references: [id], onDelete: Cascade)
+  categoria String        // "DOR_ARTICULAR" | "CANELITE" | "DOENCA" | "RECORDE"
+  descricao String
+}
+
+model SessaoAcademia {
+  id          Int      @id @default(autoincrement())
+  dataTreino  DateTime @db.Date
+  grupamento  String   // "INFERIORES" | "SUPERIORES" | "FULL_BODY"
+  intensidade String   @default("MODERADA")
+}
+
+model StravaAuth {
+  id           Int      @id @default(autoincrement())
+  athleteId    BigInt   @unique
+  accessToken  String
+  refreshToken String
+  expiresAt    Int
+  updatedAt    DateTime @updatedAt
+}
